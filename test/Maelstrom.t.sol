@@ -210,6 +210,25 @@ contract MaelstromTest is Test {
         assertEq(maelstrom.getUserTotalPools(bob), 1);
     }
 
+    function testDepositChargesTokensWhenTokenWorthMoreThanOneEth() public {
+        // 50 tokens for 100 ETH: the pool holds less than 1 token per ETH
+        vm.startPrank(alice);
+        tokenA.approve(address(maelstrom), 50 ether);
+        maelstrom.initializePool{ value: 100 ether }(address(tokenA), 50 ether, INITIAL_BUY_PRICE, INITIAL_SELL_PRICE);
+        vm.stopPrank();
+        // Bob deposits as much ETH as the pool holds, so he must add as many tokens as the pool holds
+        vm.startPrank(bob);
+        tokenA.approve(address(maelstrom), INITIAL_TOKEN_AMOUNT);
+        uint256 bobTokensBefore = tokenA.balanceOf(bob);
+        maelstrom.deposit{ value: 100 ether }(address(tokenA));
+        vm.stopPrank();
+        assertEq(bobTokensBefore - tokenA.balanceOf(bob), 50 ether);
+        assertEq(maelstrom.poolToken(address(tokenA)).balanceOf(bob), 50 ether);
+        // Alice's share of the pool is unchanged
+        (, uint256 aliceTokens) = maelstrom.poolUserBalances(address(tokenA), alice);
+        assertEq(aliceTokens, 50 ether);
+    }
+
     function testWithdraw() public {
         // Initialize pool and deposit
         vm.startPrank(alice);
