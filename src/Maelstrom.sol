@@ -4,6 +4,7 @@ pragma solidity 0.8.20;
 import { IERC20 } from "openzeppelin-contracts/contracts/token/ERC20/IERC20.sol";
 import { ERC20 } from "openzeppelin-contracts/contracts/token/ERC20/ERC20.sol";
 import { SafeERC20 } from "openzeppelin-contracts/contracts/token/ERC20/utils/SafeERC20.sol";
+import { Math } from "openzeppelin-contracts/contracts/utils/math/Math.sol";
 import { LiquidityPoolToken } from "./LiquidityPoolToken.sol";
 import { SD59x18, exp } from "prb-math/src/SD59x18.sol";
 import { ProtocolParameters } from "./ProtocolParameters.sol";
@@ -274,8 +275,9 @@ contract Maelstrom {
     function deposit(address token) external payable {
         require(msg.value > 0, "Must send ETH to deposit");
         if (userPoolIndex[msg.sender][token] == 0) _addTokenToUserPools(msg.sender, token);
-        uint256 ethBalanceBefore = ethBalance[token];
-        uint256 amountToken = msg.value * tokenPerETHRatio(token);
+        (uint256 ethBalanceBefore, uint256 tokenBalanceBefore) = reserves(token);
+        // Take tokens in proportion to the pool's reserves, rounded up in the pool's favour
+        uint256 amountToken = Math.mulDiv(msg.value, tokenBalanceBefore, ethBalanceBefore, Math.Rounding.Ceil);
         ethBalance[token] += msg.value;
         receiveERC20(token, msg.sender, amountToken);
         LiquidityPoolToken pt = poolToken[token];
